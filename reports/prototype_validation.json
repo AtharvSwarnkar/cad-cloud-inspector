@@ -1,0 +1,134 @@
+{
+  "scope": "General prototype; not railway inspection",
+  "dataset": "Stanford Bunny mesh/range scans plus generated CAD/simulated scans",
+  "generated_ground_truth": {
+    "patch_offset_mm": 3,
+    "noise_sigma_mm": 0.03
+  },
+  "demonstrations": {
+    "healthy": {
+      "assessment": "OBSERVED_SURFACES_WITHIN_TOLERANCE",
+      "route": "direct",
+      "scan_points": 40000,
+      "reference_coverage_fraction": 1.0,
+      "scan_to_reference_surface": {
+        "mean_mm": 0.02399058966421593,
+        "rms_mm": 0.03011035553459381,
+        "median_mm": 0.020189305767416954,
+        "p95_mm": 0.05921822041273114,
+        "p99_mm": 0.07788105413317685,
+        "max_mm": 0.13073596358299255,
+        "outside_tolerance_fraction": 0.0
+      },
+      "alignment": {
+        "method": "global",
+        "fitness": 1.0,
+        "inlier_rmse_mm": 0.3844887703342524,
+        "correspondence_threshold_mm": 2.5,
+        "rigid_only": true,
+        "initial_transform_supplied": false
+      }
+    },
+    "changed": {
+      "assessment": "OBSERVED_DEVIATIONS_FOUND",
+      "route": "direct",
+      "scan_points": 40000,
+      "reference_coverage_fraction": 0.9823666666666667,
+      "scan_to_reference_surface": {
+        "mean_mm": 0.0968580823163705,
+        "rms_mm": 0.46609266603936744,
+        "median_mm": 0.02078469004482031,
+        "p95_mm": 0.06754886321723458,
+        "p99_mm": 3.0040912723541267,
+        "max_mm": 3.093446731567383,
+        "outside_tolerance_fraction": 0.025325
+      },
+      "alignment": {
+        "method": "global",
+        "fitness": 0.9744456597394849,
+        "inlier_rmse_mm": 0.39185835470672287,
+        "correspondence_threshold_mm": 2.5,
+        "rigid_only": true,
+        "initial_transform_supplied": false
+      }
+    },
+    "partial": {
+      "assessment": "INSUFFICIENT_COVERAGE",
+      "route": "direct",
+      "scan_points": 20783,
+      "reference_coverage_fraction": 0.5276,
+      "scan_to_reference_surface": {
+        "mean_mm": 0.023904329406252475,
+        "rms_mm": 0.030052625889265865,
+        "median_mm": 0.02002716064453125,
+        "p95_mm": 0.059131625667214395,
+        "p99_mm": 0.07828276365995407,
+        "max_mm": 0.1298065185546875,
+        "outside_tolerance_fraction": 0.0
+      },
+      "alignment": {
+        "method": "none",
+        "fitness": 1.0,
+        "inlier_rmse_mm": 0.38855892361955613,
+        "correspondence_threshold_mm": 2.5,
+        "rigid_only": true,
+        "initial_transform_supplied": true
+      }
+    },
+    "reconstructed": {
+      "assessment": "OBSERVED_SURFACES_WITHIN_TOLERANCE",
+      "route": "reconstructed",
+      "scan_points": 40000,
+      "reference_coverage_fraction": 1.0,
+      "scan_to_reference_surface": {
+        "mean_mm": 0.023986493526737696,
+        "rms_mm": 0.030105801013805195,
+        "median_mm": 0.0201635779812932,
+        "p95_mm": 0.059265015088021684,
+        "p99_mm": 0.07793063148856166,
+        "max_mm": 0.1316734403371811,
+        "outside_tolerance_fraction": 0.0
+      },
+      "alignment": {
+        "method": "none",
+        "fitness": 1.0,
+        "inlier_rmse_mm": 0.3844882468391308,
+        "correspondence_threshold_mm": 2.5,
+        "rigid_only": true,
+        "initial_transform_supplied": true
+      },
+      "reconstructed_surface_to_reference": {
+        "mean_mm": 0.02220838282652864,
+        "rms_mm": 0.04607793645652035,
+        "median_mm": 0.012544614728540182,
+        "p95_mm": 0.06788474805653093,
+        "p99_mm": 0.22104305386543166,
+        "max_mm": 0.6029701232910156,
+        "outside_tolerance_fraction": 0.0006333333333333333
+      }
+    },
+    "stanford_bun000": {
+      "assessment": "INSUFFICIENT_COVERAGE",
+      "route": "direct",
+      "scan_points": 40256,
+      "reference_coverage_fraction": 0.4392666666666667,
+      "scan_to_reference_surface": {
+        "mean_mm": 0.09034284242090683,
+        "rms_mm": 0.13042548451471203,
+        "median_mm": 0.0672394409775734,
+        "p95_mm": 0.24661671742796898,
+        "p99_mm": 0.4828057631850231,
+        "max_mm": 1.2963829040527344,
+        "outside_tolerance_fraction": 0.00044713831478537363
+      },
+      "alignment": {
+        "method": "global",
+        "fitness": 1.0,
+        "inlier_rmse_mm": 0.9717121820537057,
+        "correspondence_threshold_mm": 5.0,
+        "rigid_only": true,
+        "initial_transform_supplied": false
+      }
+    }
+  }
+}

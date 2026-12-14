@@ -1,0 +1,25 @@
+name: Geometry checks
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install headless system libraries
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-cad.txt
+      - name: Test conversions, alignment and comparisons
+        run: python -m unittest discover -s tests -v
