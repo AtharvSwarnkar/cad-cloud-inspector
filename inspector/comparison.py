@@ -47,7 +47,7 @@ def compare(scan_path, reference_path, output, *, scan_unit="mm", reference_unit
     warnings = ["Unobserved reference areas may be occluded or unscanned; they are not automatically missing material.",
                 "Automatic best-fit alignment can absorb component pose changes. Use alignment=none with a datum-aligned scan to preserve pose deviations.",
                 "Symmetric or repeated geometry can have ambiguous automatic alignments. Inspect the overlay and use a known initial transform when needed.",
-                "Distances are unsigned and measured to the tessellated CAD/mesh surface. They do not identify inward versus outward material changes."]
+                "Distances are unsigned. The distance_definition field distinguishes point-to-surface from sampled-point measurements. Distances do not identify inward versus outward material changes."]
     if reference is None:
         warnings.append("Cloud-to-cloud distances depend on sampling density. Sparse reference samples can look like deviations even when the underlying surfaces match. Surface comparison avoids this sampling bias.")
     if reference is not None and Path(reference_path).suffix.lower() in CAD_FORMATS:

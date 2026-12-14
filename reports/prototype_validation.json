@@ -129,6 +129,56 @@
         "rigid_only": true,
         "initial_transform_supplied": false
       }
+    },
+    "partial_automatic": {
+      "assessment": "INSUFFICIENT_COVERAGE",
+      "route": "direct",
+      "reference_kind": "surface",
+      "distance_definition": "unsigned point-to-triangle surface",
+      "scan_points": 20783,
+      "reference_coverage_fraction": 0.5275333333333333,
+      "scan_to_reference_surface": {
+        "mean_mm": 0.024001396027903254,
+        "rms_mm": 0.03016297660548466,
+        "median_mm": 0.02025902271270752,
+        "p95_mm": 0.05911483801901329,
+        "p99_mm": 0.07878623962402345,
+        "max_mm": 0.12969970703125,
+        "outside_tolerance_fraction": 0.0
+      },
+      "alignment": {
+        "method": "global",
+        "fitness": 1.0,
+        "inlier_rmse_mm": 0.3885359127301477,
+        "correspondence_threshold_mm": 2.5,
+        "rigid_only": true,
+        "initial_transform_supplied": false
+      }
+    },
+    "cloud_to_cloud_changed": {
+      "assessment": "OBSERVED_DEVIATIONS_FOUND",
+      "route": "direct",
+      "reference_kind": "cloud",
+      "distance_definition": "point-to-nearest-reference-point",
+      "scan_points": 40000,
+      "reference_coverage_fraction": 0.98152,
+      "scan_to_reference_surface": {
+        "mean_mm": 0.1203534641803105,
+        "rms_mm": 0.4684649632528854,
+        "median_mm": 0.04701296094986103,
+        "p95_mm": 0.09156049551563533,
+        "p99_mm": 3.0046972768909312,
+        "max_mm": 3.0939920405207113,
+        "outside_tolerance_fraction": 0.025125
+      },
+      "alignment": {
+        "method": "global",
+        "fitness": 0.9745450929700706,
+        "inlier_rmse_mm": 0.32750763279066575,
+        "correspondence_threshold_mm": 2.5,
+        "rigid_only": true,
+        "initial_transform_supplied": false
+      }
     }
   }
 }
