@@ -3,6 +3,8 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
+from types import SimpleNamespace
 
 import numpy as np
 import open3d as o3d
@@ -14,6 +16,58 @@ from inspector.comparison import compare
 
 
 class GeometryTests(unittest.TestCase):
+    def test_small_thin_part_does_not_drift_with_default_voxel(self):
+        mesh = o3d.geometry.TriangleMesh.create_cylinder(radius=1.5, height=.3)
+        target = sample_mesh(mesh, 5000)
+        source = copy.deepcopy(target)
+        # Reproduce an unstable ICP solver returning a huge rigid translation.
+        divergent = np.eye(4)
+        divergent[:3, 3] = [100, -800, 4000]
+        with patch.object(o3d.pipelines.registration, "registration_icp",
+                          return_value=SimpleNamespace(transformation=divergent)):
+            transform, info = align(source, target, voxel_mm=1)
+        np.testing.assert_allclose(transform, np.eye(4), atol=1e-12)
+        self.assertLess(info["effective_voxel_mm"], .1)
+        self.assertEqual(info["fitness"], 1)
+        self.assertEqual(info["retained_pose_loss"], 0)
+        self.assertGreater(info["rejected_pose_updates"], 0)
+
+    def test_auto_alignment_preserves_changed_and_partial_measurements(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            mesh = o3d.geometry.TriangleMesh.create_box(3, 2, .3)
+            save_mesh(folder / "reference.ply", mesh)
+            points = np.asarray(sample_mesh(mesh, 8000).points).copy()
+            changed = points.copy()
+            changed[(points[:, 2] > .2999) & (points[:, 0] > 2), 2] += .4
+            for name, scan in [("healthy", points), ("changed", changed),
+                               ("partial", points[points[:, 0] < 1.8])]:
+                with self.subTest(name=name):
+                    write_cloud(folder / "scan.ply", cloud_from_array(scan))
+                    report = compare(folder / "scan.ply", folder / "reference.ply", folder / name,
+                                     tolerance_mm=.03, coverage_radius_mm=.1, sample_count=5000)
+                    self.assertTrue(report["coverage_reliable"])
+                    if name == "healthy":
+                        self.assertGreater(report["reference_coverage_fraction"], .99)
+                        self.assertLess(report["scan_to_reference_surface"]["rms_mm"], .01)
+                    elif name == "changed":
+                        self.assertEqual(report["assessment"], "OBSERVED_DEVIATIONS_FOUND")
+                        self.assertGreater(report["scan_to_reference_surface"]["p95_mm"], .2)
+                    else:
+                        self.assertLess(report["reference_coverage_fraction"], .8)
+
+    def test_failed_alignment_marks_coverage_unavailable_in_report(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            write_cloud(folder / "scan.ply", sample_mesh(o3d.geometry.TriangleMesh.create_box(), 1000))
+            transform = np.eye(4)
+            transform[0, 3] = 1000
+            with patch("inspector.comparison.align", return_value=(transform, {"fitness": 0})):
+                report = compare(folder / "scan.ply", folder / "scan.ply", folder / "report", reference_kind="cloud")
+            self.assertFalse(report["coverage_reliable"])
+            self.assertEqual(report["reference_coverage_fraction"], 0)
+            self.assertIn("Unavailable (alignment failed)", (folder / "report/report.html").read_text(encoding="utf-8"))
+
     def test_surface_distance_is_not_nearest_vertex_distance(self):
         mesh = o3d.geometry.TriangleMesh.create_box(20, 12, 8)
         points = np.array([[10, 6, 10], [10, 6, 8], [-3, 6, 4]])

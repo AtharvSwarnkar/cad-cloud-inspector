@@ -10,6 +10,7 @@ import open3d as o3d
 import streamlit as st
 
 from inspector.comparison import compare
+from inspector.registration import ALGORITHM_VERSION
 from inspector.geometry import (read_cloud, read_mesh, reconstruct, sample_mesh, save_mesh,
                                 write_cloud, write_faceted_step)
 from inspector.reporting import deviation_figure
@@ -63,7 +64,7 @@ comparison_tab, cad_tab, mesh_tab = st.tabs(["Compare scan ↔ reference", "CAD 
 with comparison_tab:
     with st.expander("How to compare", expanded=False):
         st.write("1. Upload a matching point cloud and CAD/mesh reference. Both files are required.\n"
-                 "2. Set input units, tolerance, alignment and coverage settings.\n"
+                 "2. Set input units, tolerance and coverage settings. Alignment is automatic.\n"
                  "3. Run comparison and inspect the heatmap, measured deviations and reference coverage.\n"
                  "4. Download the report and CSV/PLY outputs. Unobserved regions are not automatically defects.")
     scan_path = reference_path = None
@@ -86,23 +87,21 @@ with comparison_tab:
             reference_path = upload_file(cad_upload)
     except ValueError as error:
         st.error(str(error))
-    pair_key = (str(scan_path), str(reference_path), scan_unit, reference_unit, reference_kind)
+    pair_key = (ALGORITHM_VERSION, str(scan_path), str(reference_path), scan_unit, reference_unit, reference_kind)
     if st.session_state.get("comparison_pair") != pair_key:
         st.session_state.pop("last_comparison", None)
         st.session_state["comparison_pair"] = pair_key
     a, b, c = st.columns(3)
     tolerance = a.number_input("Deviation tolerance (mm)", min_value=.001, value=.5, format="%.3f")
-    voxel = b.number_input("Alignment / reconstruction voxel (mm)", min_value=.01, value=1., format="%.2f")
+    voxel = b.number_input("Maximum processing voxel (mm)", min_value=.01, value=1., format="%.2f", help="Automatic alignment reduces this for small geometry. Reconstruction uses this value directly.")
     radius = c.number_input("Reference coverage radius (mm)", min_value=.01, value=2., format="%.2f")
-    a, b = st.columns(2)
-    alignment_label = a.selectbox("Alignment", ["Automatic global + refinement", "Refine nearby pose (ICP)", "Already aligned — preserve pose"])
-    route_label = b.selectbox("Comparison route", ["Scan points to CAD surface (recommended)", "Reconstruct scan surface, then compare"])
+    st.caption("All comparisons use automatic, size-aware rigid alignment with guarded refinement.")
+    route_label = st.selectbox("Comparison route", ["Scan points to CAD surface (recommended)", "Reconstruct scan surface, then compare"])
     with st.expander("Advanced settings"):
         coverage = st.slider("Required reference coverage (%)", 0, 100, 90) / 100
         allowed = st.slider("Allowed outside-tolerance point fraction (%)", 0., 20., 1., .1) / 100
         mesh_method = st.selectbox("Reconstruction method", ["ball_pivoting", "poisson"])
         tessellation = st.number_input("CAD tessellation deflection (mm)", min_value=.001, value=.05, format="%.3f")
-        initial_upload = st.file_uploader("Optional initial scan-mm → CAD-mm transform (4×4 CSV)", type=["csv"], key="initial_transform")
     st.subheader("Uploaded geometry — before alignment")
     scan_points = reference_points = surface = None
     preview_ok = True
@@ -143,15 +142,15 @@ with comparison_tab:
     if scan_path is None or reference_path is None:
         st.caption("Both uploaded files are required before comparison can run.")
     if st.button("Align and compare", type="primary", disabled=scan_path is None or reference_path is None or not preview_ok):
+        st.session_state.pop("last_comparison", None)
         try:
-            initial = np.loadtxt(io.BytesIO(initial_upload.getvalue()), delimiter=",") if initial_upload else None
             output = new_output()
             with st.spinner("Aligning geometry and measuring deviations…"):
                 report = compare(scan_path, reference_path, output, scan_unit=scan_unit, reference_unit=reference_unit,
                     tolerance_mm=tolerance, voxel_mm=voxel, coverage_radius_mm=radius, min_coverage=coverage,
-                    allowed_outlier_fraction=allowed, alignment={"Automatic global + refinement": "global", "Refine nearby pose (ICP)": "icp", "Already aligned — preserve pose": "none"}[alignment_label],
+                    allowed_outlier_fraction=allowed, alignment="auto",
                     route="direct" if route_label.startswith("Scan points") else "reconstructed", reconstruction=mesh_method,
-                    initial=initial, tessellation_mm=tessellation, reference_kind=reference_kind)
+                    tessellation_mm=tessellation, reference_kind=reference_kind)
             st.session_state["last_comparison"] = str(output)
         except Exception as error:
             st.error(f"Comparison could not finish: {error}")
@@ -165,7 +164,10 @@ with comparison_tab:
         a.metric("Observed RMS", f"{stats['rms_mm']:.3f} mm")
         b.metric("Observed P95", f"{stats['p95_mm']:.3f} mm")
         c.metric("Outside tolerance", f"{stats['outside_tolerance_fraction']:.1%}")
-        d.metric("Reference coverage", f"{report['reference_coverage_fraction']:.1%}")
+        reliable = report.get("coverage_reliable", report["assessment"] != "ALIGNMENT_REVIEW_REQUIRED")
+        d.metric("Reference coverage", f"{report['reference_coverage_fraction']:.1%}" if reliable else "Unavailable")
+        if not reliable:
+            st.warning("A reliable alignment was not found. Check that the files describe the same object and use matching physical units. Coverage cannot be assessed from this pose.")
         scan = o3d.io.read_point_cloud(str(output / "aligned_scan_heatmap.ply"))
         reference = o3d.io.read_point_cloud(str(output / "reference_sampled.ply"))
         distance = np.loadtxt(output / "scan_deviations.csv", delimiter=",", skiprows=1, usecols=3)

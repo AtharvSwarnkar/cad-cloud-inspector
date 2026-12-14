@@ -29,11 +29,13 @@ def deviation_figure(aligned, reference, distances, tolerance, reference_mesh=No
 def write_html_report(path, report, aligned, reference, distances, reference_mesh=None):
     figure = deviation_figure(aligned, reference, distances, report["tolerance_mm"], reference_mesh).to_html(full_html=False, include_plotlyjs=True)
     metrics = report["scan_to_reference_surface"]
+    reliable = report.get("coverage_reliable", report["assessment"] != "ALIGNMENT_REVIEW_REQUIRED")
+    coverage_label = f"{report['reference_coverage_fraction']:.1%}" if reliable else "Unavailable (alignment failed)"
     notes = "".join(f"<li>{html.escape(note)}</li>" for note in report["warnings"])
     body = f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CAD / Cloud Comparison Report</title><style>body{{background:#0c141e;color:#e3edf3;font:15px system-ui;max-width:1200px;margin:40px auto;padding:0 24px}}h1{{font-size:32px}}.cards{{display:flex;gap:20px;flex-wrap:wrap}}.cards>div{{padding:20px;background:#172532;border-radius:12px;min-width:170px}}strong{{font-size:25px}}li{{margin-bottom:10px}}details{{margin-top:30px}}pre{{white-space:pre-wrap;overflow-wrap:anywhere}}</style>
 <p>GEOMETRIC INSPECTION PROTOTYPE</p><h1>{html.escape(report['assessment'].replace('_',' ').title())}</h1>
-<div class="cards"><div>Observed RMS<br><strong>{metrics['rms_mm']:.4f} mm</strong></div><div>Observed P95<br><strong>{metrics['p95_mm']:.4f} mm</strong></div><div>Outside tolerance<br><strong>{metrics['outside_tolerance_fraction']:.1%}</strong></div><div>Reference coverage<br><strong>{report['reference_coverage_fraction']:.1%}</strong></div></div>
+<div class="cards"><div>Observed RMS<br><strong>{metrics['rms_mm']:.4f} mm</strong></div><div>Observed P95<br><strong>{metrics['p95_mm']:.4f} mm</strong></div><div>Outside tolerance<br><strong>{metrics['outside_tolerance_fraction']:.1%}</strong></div><div>Reference coverage<br><strong>{coverage_label}</strong></div></div>
 <p>Tolerance: {report['tolerance_mm']} mm · Coverage radius: {report['coverage_radius_mm']} mm · Route: {html.escape(report['route'])}</p>
 {figure}<h2>Interpretation</h2><ul>{notes}</ul><details><summary>Full machine-readable report</summary><pre>{html.escape(json.dumps(report,indent=2))}</pre></details></html>'''
     path.write_text(body, encoding="utf-8")

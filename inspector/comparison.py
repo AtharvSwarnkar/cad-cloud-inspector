@@ -17,7 +17,7 @@ def statistics(distances, tolerance):
 
 def compare(scan_path, reference_path, output, *, scan_unit="mm", reference_unit="mm",
             tolerance_mm=.5, voxel_mm=1.0, coverage_radius_mm=3.0,
-            min_coverage=.9, allowed_outlier_fraction=.01, alignment="global",
+            min_coverage=.9, allowed_outlier_fraction=.01, alignment="auto",
             route="direct", reconstruction="ball_pivoting", sample_count=30000,
             initial=None, tessellation_mm=.05, reference_kind="surface"):
     positive(tolerance_mm, "Tolerance")
@@ -45,8 +45,8 @@ def compare(scan_path, reference_path, output, *, scan_unit="mm", reference_unit
     coverage = float(np.mean(coverage_mask))
     metrics = statistics(observed_distances, tolerance_mm)
     warnings = ["Unobserved reference areas may be occluded or unscanned; they are not automatically missing material.",
-                "Automatic best-fit alignment can absorb component pose changes. Use alignment=none with a datum-aligned scan to preserve pose deviations.",
-                "Symmetric or repeated geometry can have ambiguous automatic alignments. Inspect the overlay and use a known initial transform when needed.",
+                "Automatic best-fit alignment removes rigid pose differences; it does not measure assembly placement relative to external datums.",
+                "Symmetric or repeated geometry can have ambiguous automatic poses. Inspect the aligned overlay.",
                 "Distances are unsigned. The distance_definition field distinguishes point-to-surface from sampled-point measurements. Distances do not identify inward versus outward material changes."]
     if reference is None:
         warnings.append("Cloud-to-cloud distances depend on sampling density. Sparse reference samples can look like deviations even when the underlying surfaces match. Surface comparison avoids this sampling bias.")
@@ -75,6 +75,7 @@ def compare(scan_path, reference_path, output, *, scan_unit="mm", reference_unit
         "coverage_radius_mm": coverage_radius_mm, "minimum_required_coverage": min_coverage,
         "allowed_outlier_fraction": allowed_outlier_fraction,
         "reference_coverage_fraction": coverage,
+        "coverage_reliable": assessment != "ALIGNMENT_REVIEW_REQUIRED",
         "unobserved_or_missing_reference_fraction": 1 - coverage,
         "scan_to_reference_surface": metrics,
         "reference_samples_to_original_scan": statistics(reverse, tolerance_mm),
@@ -83,6 +84,8 @@ def compare(scan_path, reference_path, output, *, scan_unit="mm", reference_unit
         "scan_input_units": scan_unit, "tessellation_deflection_mm": tessellation_mm,
         "warnings": warnings,
     }
+    if not report["coverage_reliable"]:
+        report["warnings"].append("Alignment has insufficient overlap. The coverage value is diagnostic only and must not be interpreted as actual missing surface coverage.")
     if route == "reconstructed":
         reconstructed = reconstruct(aligned, reconstruction, voxel_mm)
         save_mesh(output / "reconstructed_scan.ply", reconstructed)

@@ -35,7 +35,7 @@ def main():
     comparison.add_argument("--coverage-radius-mm", type=float, default=3)
     comparison.add_argument("--min-coverage", type=float, default=.9)
     comparison.add_argument("--allowed-outlier-fraction", type=float, default=.01)
-    comparison.add_argument("--alignment", choices=["none", "icp", "global"], default="global")
+    comparison.add_argument("--alignment", choices=["auto", "none", "icp", "global"], default="auto", help="Automatic size-aware alignment; legacy overrides for scripted datum workflows")
     comparison.add_argument("--route", choices=["direct", "reconstructed"], default="direct")
     comparison.add_argument("--reconstruction", choices=["ball_pivoting", "poisson"], default="ball_pivoting")
     comparison.add_argument("--sample-count", type=int, default=30000)

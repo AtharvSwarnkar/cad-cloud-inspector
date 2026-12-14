@@ -1,0 +1,93 @@
+{
+  "matching_mechanical_pairs": [
+    {
+      "part": "DeepGrooveBallBearing",
+      "coverage": 1.0,
+      "rms_mm": 0.020611523173060295,
+      "fitness": 1.0,
+      "voxel_mm": 0.34100266922274375,
+      "assessment": "OBSERVED_SURFACES_WITHIN_TOLERANCE"
+    },
+    {
+      "part": "HexagonNut",
+      "coverage": 1.0,
+      "rms_mm": 0.0015542169271606184,
+      "fitness": 1.0,
+      "voxel_mm": 0.06320669932593617,
+      "assessment": "OBSERVED_SURFACES_WITHIN_TOLERANCE"
+    },
+    {
+      "part": "HexHeadBolt",
+      "coverage": 1.0,
+      "rms_mm": 0.0019571202481613696,
+      "fitness": 1.0,
+      "voxel_mm": 0.15389580230832345,
+      "assessment": "OBSERVED_SURFACES_WITHIN_TOLERANCE"
+    },
+    {
+      "part": "PlainWasher",
+      "coverage": 1.0,
+      "rms_mm": 0.003490351601098314,
+      "fitness": 1.0,
+      "voxel_mm": 0.07058788036617018,
+      "assessment": "OBSERVED_SURFACES_WITHIN_TOLERANCE"
+    },
+    {
+      "part": "SocketHeadCapScrew",
+      "coverage": 1.0,
+      "rms_mm": 0.003627190037884754,
+      "fitness": 1.0,
+      "voxel_mm": 0.15518929875228787,
+      "assessment": "OBSERVED_SURFACES_WITHIN_TOLERANCE"
+    },
+    {
+      "part": "SpurGear",
+      "coverage": 1.0,
+      "rms_mm": 0.0022197188919082377,
+      "fitness": 1.0,
+      "voxel_mm": 0.17580499674538574,
+      "assessment": "OBSERVED_SURFACES_WITHIN_TOLERANCE"
+    }
+  ],
+  "bolt_variants": [
+    {
+      "scenario": "healthy",
+      "coverage": 1.0,
+      "rms_mm": 0.0019598245872303795,
+      "p99_mm": 0.004310348792932928,
+      "fitness": 1.0,
+      "assessment": "OBSERVED_SURFACES_WITHIN_TOLERANCE"
+    },
+    {
+      "scenario": "changed",
+      "coverage": 0.9866333333333334,
+      "rms_mm": 0.16910338837020902,
+      "p99_mm": 0.5127175807952881,
+      "fitness": 0.9596,
+      "assessment": "OBSERVED_DEVIATIONS_FOUND"
+    },
+    {
+      "scenario": "partial",
+      "coverage": 0.7529333333333333,
+      "rms_mm": 0.0016625170347238367,
+      "p99_mm": 0.004344932269304993,
+      "fitness": 1.0,
+      "assessment": "INSUFFICIENT_COVERAGE"
+    }
+  ],
+  "settings": {
+    "matching_pairs": {
+      "voxel_mm": 1,
+      "coverage_radius_mm": 2,
+      "tolerance_mm": 0.5,
+      "tessellation_mm": 0.05
+    },
+    "bolt_variants": {
+      "voxel_mm": 1,
+      "coverage_radius_mm": 0.3694,
+      "tolerance_mm": 0.03,
+      "tessellation_mm": 0.003
+    }
+  },
+  "note": "CAD-sampled prototype pairs, not physical scans. Coverage radius must reflect scan density and inspection needs."
+}

@@ -30,7 +30,7 @@ The CAD package is optional for mesh-only workflows, but is needed for STEP/IGES
 2. Upload the matching **CAD / mesh reference** on the right. Both files are required for comparison.
 3. Set units and inspect the two interactive 3D previews. Blue points are the scan; the amber solid surface is the tessellated CAD geometry. Point counts, triangle counts and physical XYZ extents are shown.
 4. Optionally expand **Overlay both inputs in their original coordinates**. This view has not been aligned yet.
-5. Set tolerance, alignment and coverage options, then click **Align and compare**.
+5. Set tolerance and coverage options (alignment is automatic), then click **Align and compare**.
 6. Inspect the aligned scan heatmap against the CAD surface, and download the HTML report or comparison ZIP.
 
 The interface starts empty. The generated-part and Stanford Bunny preset selectors have been removed. It never selects local example files automatically. Each upload can be previewed independently; comparison remains disabled until both files are supplied and parsed. Changing the file pair or input units clears an older result.
@@ -93,7 +93,7 @@ Reference input: STEP/STP, IGES/IGS, STL, OBJ, PLY meshes, OFF, GLTF or GLB. Use
 Compare the sampled CAD point cloud:
 
 ```powershell
-& '.\.venv\Scripts\python.exe' cli.py compare my_scan.ply outputs/cad_sampled.ply --reference-kind cloud --output outputs/cloud_comparison --alignment global --tolerance-mm 1 --coverage-radius-mm 2
+& '.\.venv\Scripts\python.exe' cli.py compare my_scan.ply outputs/cad_sampled.ply --reference-kind cloud --output outputs/cloud_comparison --alignment auto --tolerance-mm 1 --coverage-radius-mm 2
 ```
 
 Cloud-to-cloud distances include sampling error. Use sufficiently dense sampling and inspect nearest-neighbour spacing. Tolerances appropriate for exact surface distances may be too tight for sparse point-to-point comparisons.
@@ -101,10 +101,12 @@ Cloud-to-cloud distances include sampling error. Use sufficiently dense sampling
 ### Recommended: scan → CAD surface comparison
 
 ```powershell
-& '.\.venv\Scripts\python.exe' cli.py compare my_scan.ply my_reference.step --output outputs/changed --alignment global --tolerance-mm 0.5 --voxel-mm 1 --coverage-radius-mm 2
+& '.\.venv\Scripts\python.exe' cli.py compare my_scan.ply my_reference.step --output outputs/changed --alignment auto --tolerance-mm 0.5 --voxel-mm 1 --coverage-radius-mm 2
 ```
 
-Global registration evaluates PCA pose candidates and FPFH/RANSAC, then refines with multiscale robust point-to-plane ICP. Scale is **not** fitted: dimension changes must remain visible. Use `--alignment icp` for a nearby initial pose. For a known transform:
+The app uses one automatic alignment pipeline for every upload pair. Processing resolution adapts to object size. Already aligned inputs are retained, and every PCA/FPFH candidate and multiscale point-to-plane/point-to-point refinement is checked against the same fine-resolution points. Updates that worsen the fit are rejected. Scale is **not** fitted: dimension changes must remain visible. Failed alignment displays coverage as unavailable instead of presenting a misleading zero. The JSON/CSV retain the diagnostic measurements.
+
+The CLI defaults to the same automatic pipeline; legacy overrides are retained for scripted datum workflows. For a known transform:
 
 ```powershell
 & '.\.venv\Scripts\python.exe' cli.py compare my_scan.ply my_reference.step --output outputs/known_pose --alignment none --initial-transform my_scan_to_cad_transform.csv
@@ -129,7 +131,7 @@ Optional **faceted** STEP (maximum 30,000 triangles):
 ### Reconstruct, then compare surfaces
 
 ```powershell
-& '.\.venv\Scripts\python.exe' cli.py compare my_scan.ply my_reference.step --route reconstructed --reconstruction ball_pivoting --output outputs/reconstructed_comparison --alignment global --voxel-mm 1
+& '.\.venv\Scripts\python.exe' cli.py compare my_scan.ply my_reference.step --route reconstructed --reconstruction ball_pivoting --output outputs/reconstructed_comparison --alignment auto --voxel-mm 1
 ```
 
 This adds reconstructed-surface measurements in both directions. The principal assessment and reference coverage still use original scan points, so meshing cannot turn unobserved areas into confirmed measurements.
