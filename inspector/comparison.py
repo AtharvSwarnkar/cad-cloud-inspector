@@ -106,5 +106,5 @@ def compare(scan_path, reference_path, output, *, scan_unit="mm", reference_unit
                delimiter=",", header="x_mm,y_mm,z_mm,distance_to_original_scan_mm,observed", comments="", fmt="%.8g")
     (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     from .reporting import write_html_report
-    write_html_report(output / "report.html", report, aligned, sampled, observed_distances)
+    write_html_report(output / "report.html", report, aligned, sampled, observed_distances, reference_mesh=reference)
     return report

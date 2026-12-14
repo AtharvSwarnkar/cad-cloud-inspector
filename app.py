@@ -13,6 +13,7 @@ from inspector.comparison import compare
 from inspector.geometry import (read_cloud, read_mesh, reconstruct, sample_mesh, save_mesh,
                                 write_cloud, write_faceted_step)
 from inspector.reporting import deviation_figure
+from inspector.preview import geometry_figure, mesh_arrays
 
 ROOT = Path(__file__).resolve().parent
 st.set_page_config(page_title="CAD / Cloud Inspector", page_icon="◈", layout="wide")
@@ -47,50 +48,48 @@ def show_download(path, label):
     st.download_button(label, path.read_bytes(), file_name=path.name, key=str(path))
 
 
+@st.cache_data(max_entries=8, show_spinner=False)
+def preview_cloud(path, unit, modified):
+    return np.asarray(read_cloud(path, unit).points).copy()
+
+
+@st.cache_data(max_entries=8, show_spinner=False)
+def preview_surface(path, unit, deflection, modified):
+    return mesh_arrays(read_mesh(path, unit, deflection))
+
+
 comparison_tab, cad_tab, mesh_tab = st.tabs(["Compare scan ↔ reference", "CAD → point cloud", "Point cloud → surface"])
 
 with comparison_tab:
     with st.expander("How to compare", expanded=False):
-        st.write("1. Choose a prepared example or upload a matching scan and reference.\n"
+        st.write("1. Upload a matching point cloud and CAD/mesh reference. Both files are required.\n"
                  "2. Set input units, tolerance, alignment and coverage settings.\n"
                  "3. Run comparison and inspect the heatmap, measured deviations and reference coverage.\n"
                  "4. Download the report and CSV/PLY outputs. Unobserved regions are not automatically defects.")
-    source = st.radio("Input pair", ["Generated CAD part", "Stanford Bunny scans", "Upload a pair"], horizontal=True)
     scan_path = reference_path = None
-    scan_unit = reference_unit = "mm"
-    reference_kind = "surface"
-    if source == "Generated CAD part":
-        scenario = st.selectbox("Scenario", ["Changed surface (+3 mm patch)", "Healthy with noise", "Partial scan / occlusion"])
-        filenames = {"Changed surface (+3 mm patch)": "scan_changed.ply", "Healthy with noise": "scan_healthy.ply", "Partial scan / occlusion": "scan_partial.ply"}
-        folder = ROOT / "data" / "generated_part"
-        scan_path, reference_path = folder / "point_clouds" / filenames[scenario], folder / "cad_models" / "reference.step"
-        if not scan_path.exists():
-            st.info("Run python make_demo.py to generate the STEP reference and paired scans.")
-            scan_path = reference_path = None
-        st.caption("Procedural STEP reference and simulated scans. Known noise: 0.03 mm. This example is general geometry, not railway data.")
-    elif source == "Stanford Bunny scans":
-        folder = ROOT / "data" / "stanford_bunny" / "bunny"
-        choices = sorted((folder / "data").glob("*.ply"))
-        if choices:
-            selected = st.selectbox("Original partial scan", choices, format_func=lambda p: p.name)
-            scan_path, reference_path = selected, folder / "reconstruction" / "bun_zipper.ply"
-            scan_unit = reference_unit = "m"
-            st.caption("Stanford original range scan against its reconstructed mesh. Inputs use metres and need alignment. A raw partial scan cannot establish full-surface conformity.")
-        else:
-            st.info("Run python download_demo.py to download the Stanford reference mesh and original scans.")
-    else:
-        a, b = st.columns(2)
-        with a:
-            scan_upload = st.file_uploader("Measured point cloud", type=["ply", "pcd", "xyz", "txt", "csv", "npy", "npz", "pts"], key="compare_scan")
-            scan_unit = st.selectbox("Scan units", ["mm", "m", "cm", "in"])
-        with b:
-            reference_kind = st.selectbox("Reference type", ["surface", "cloud"], format_func=lambda x: "CAD / triangle surface" if x == "surface" else "Sampled CAD point cloud")
-            extensions = ["step", "stp", "iges", "igs", "stl", "obj", "ply", "off", "glb"] if reference_kind == "surface" else ["ply", "pcd", "xyz", "txt", "csv", "npy", "npz"]
-            cad_upload = st.file_uploader("Reference CAD or geometry", type=extensions, key="compare_cad")
-            reference_unit = st.selectbox("Mesh reference units", ["mm", "m", "cm", "in"])
-            st.caption("STEP/IGES use embedded CAD units and are transferred to mm; this selector applies to mesh files.")
-        if scan_upload and cad_upload:
-            scan_path, reference_path = upload_file(scan_upload), upload_file(cad_upload)
+    a, b = st.columns(2)
+    with a:
+        st.subheader("1. Upload point cloud")
+        scan_upload = st.file_uploader("Measured point cloud", type=["ply", "pcd", "xyz", "txt", "csv", "npy", "npz", "pts"], key="compare_scan")
+        scan_unit = st.selectbox("Scan units", ["mm", "m", "cm", "in"])
+    with b:
+        st.subheader("2. Upload CAD / reference")
+        reference_kind = st.selectbox("Reference type", ["surface", "cloud"], format_func=lambda x: "CAD / triangle surface" if x == "surface" else "Sampled CAD point cloud")
+        extensions = ["step", "stp", "iges", "igs", "stl", "obj", "ply", "off", "glb"] if reference_kind == "surface" else ["ply", "pcd", "xyz", "txt", "csv", "npy", "npz"]
+        cad_upload = st.file_uploader("Reference CAD or geometry", type=extensions, key="compare_cad")
+        reference_unit = st.selectbox("Mesh reference units", ["mm", "m", "cm", "in"])
+        st.caption("STEP/IGES use embedded units; this unit selector applies to meshes and reference clouds.")
+    try:
+        if scan_upload:
+            scan_path = upload_file(scan_upload)
+        if cad_upload:
+            reference_path = upload_file(cad_upload)
+    except ValueError as error:
+        st.error(str(error))
+    pair_key = (str(scan_path), str(reference_path), scan_unit, reference_unit, reference_kind)
+    if st.session_state.get("comparison_pair") != pair_key:
+        st.session_state.pop("last_comparison", None)
+        st.session_state["comparison_pair"] = pair_key
     a, b, c = st.columns(3)
     tolerance = a.number_input("Deviation tolerance (mm)", min_value=.001, value=.5, format="%.3f")
     voxel = b.number_input("Alignment / reconstruction voxel (mm)", min_value=.01, value=1., format="%.2f")
@@ -104,7 +103,46 @@ with comparison_tab:
         mesh_method = st.selectbox("Reconstruction method", ["ball_pivoting", "poisson"])
         tessellation = st.number_input("CAD tessellation deflection (mm)", min_value=.001, value=.05, format="%.3f")
         initial_upload = st.file_uploader("Optional initial scan-mm → CAD-mm transform (4×4 CSV)", type=["csv"], key="initial_transform")
-    if st.button("Align and compare", type="primary", disabled=scan_path is None):
+    st.subheader("Uploaded geometry — before alignment")
+    scan_points = reference_points = surface = None
+    preview_ok = True
+    a, b = st.columns(2)
+    with a:
+        st.markdown("**Point cloud**")
+        if scan_path is None:
+            st.info("Upload a point cloud to see its 3D points here.")
+        else:
+            try:
+                scan_points = preview_cloud(str(scan_path), scan_unit, scan_path.stat().st_mtime_ns)
+                st.plotly_chart(geometry_figure(points=scan_points), width="stretch", key="scan_preview")
+                st.caption(f"{len(scan_points):,} points · XYZ extent (mm): " + ", ".join(f"{x:.2f}" for x in np.ptp(scan_points, axis=0)))
+            except Exception as error:
+                preview_ok = False
+                st.error(f"Cannot preview point cloud: {error}")
+    with b:
+        st.markdown("**CAD / reference geometry**")
+        if reference_path is None:
+            st.info("Upload CAD or a mesh to see its solid surface here.")
+        else:
+            try:
+                if reference_kind == "surface":
+                    surface = preview_surface(str(reference_path), reference_unit, tessellation, reference_path.stat().st_mtime_ns)
+                    st.plotly_chart(geometry_figure(surface=surface), width="stretch", key="cad_preview")
+                    st.caption(f"{surface['original_triangles']:,} CAD triangles · XYZ extent (mm): " + ", ".join(f"{x:.2f}" for x in np.ptp(surface['vertices'], axis=0)))
+                else:
+                    reference_points = preview_cloud(str(reference_path), reference_unit, reference_path.stat().st_mtime_ns)
+                    st.plotly_chart(geometry_figure(reference_points=reference_points), width="stretch", key="cad_preview")
+                    st.caption(f"{len(reference_points):,} reference points")
+            except Exception as error:
+                preview_ok = False
+                st.error(f"Cannot preview CAD/reference: {error}")
+    if preview_ok and scan_points is not None and (surface is not None or reference_points is not None):
+        with st.expander("Overlay both inputs in their original coordinates"):
+            st.plotly_chart(geometry_figure(points=scan_points, surface=surface, reference_points=reference_points), width="stretch", key="input_overlay")
+            st.caption("Blue = measured cloud · amber = CAD/reference. Alignment has not been applied yet.")
+    if scan_path is None or reference_path is None:
+        st.caption("Both uploaded files are required before comparison can run.")
+    if st.button("Align and compare", type="primary", disabled=scan_path is None or reference_path is None or not preview_ok):
         try:
             initial = np.loadtxt(io.BytesIO(initial_upload.getvalue()), delimiter=",") if initial_upload else None
             output = new_output()
@@ -131,8 +169,9 @@ with comparison_tab:
         scan = o3d.io.read_point_cloud(str(output / "aligned_scan_heatmap.ply"))
         reference = o3d.io.read_point_cloud(str(output / "reference_sampled.ply"))
         distance = np.loadtxt(output / "scan_deviations.csv", delimiter=",", skiprows=1, usecols=3)
-        st.plotly_chart(deviation_figure(scan, reference, distance, report["tolerance_mm"]), width="stretch")
-        st.caption(f"Report settings: tolerance {report['tolerance_mm']} mm · coverage radius {report['coverage_radius_mm']} mm · route {report['route']}. Gray = reference; green to red = measured surface distance.")
+        reference_mesh = read_mesh(reference_path, reference_unit, report["tessellation_deflection_mm"]) if reference_kind == "surface" else None
+        st.plotly_chart(deviation_figure(scan, reference, distance, report["tolerance_mm"], reference_mesh), width="stretch")
+        st.caption(f"Report settings: tolerance {report['tolerance_mm']} mm · coverage radius {report['coverage_radius_mm']} mm · route {report['route']}. Amber = CAD surface; green to red = measured surface distance.")
         with st.expander("Interpretation and alignment details"):
             for note in report["warnings"]:
                 st.write("• " + note)

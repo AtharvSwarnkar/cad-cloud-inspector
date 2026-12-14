@@ -17,8 +17,6 @@ Use Python 3.11. From this repository folder:
 python -m venv .venv
 & '.\.venv\Scripts\python.exe' -m pip install --upgrade pip
 & '.\.venv\Scripts\python.exe' -m pip install -r requirements.txt -r requirements-cad.txt
-& '.\.venv\Scripts\python.exe' make_demo.py
-& '.\.venv\Scripts\python.exe' download_demo.py
 & '.\.venv\Scripts\python.exe' -m streamlit run app.py --server.port 8503
 ```
 
@@ -26,52 +24,68 @@ Open **http://127.0.0.1:8503**. After setup, double-click `START_INTERFACE.cmd`.
 
 The CAD package is optional for mesh-only workflows, but is needed for STEP/IGES, faceted STEP export and the generated CAD demo. Original installed versions are in `requirements-lock.txt`.
 
-## Try the interface
+## Use the upload-only interface
 
-1. In **Compare scan ↔ reference**, choose **Generated CAD part**.
-2. Select the changed, healthy, or partial-scan scenario.
-3. Keep the initial settings: tolerance **0.5 mm**, alignment voxel **1 mm**, coverage radius **2 mm**, and automatic global alignment.
-4. Click **Align and compare**. Inspect the reference overlay, deviation heatmap, measured errors and coverage.
-5. Download the interactive HTML report or the full ZIP of JSON, CSV and PLY results.
+1. Upload your **measured point cloud** on the left.
+2. Upload the matching **CAD / mesh reference** on the right. Both files are required for comparison.
+3. Set units and inspect the two interactive 3D previews. Blue points are the scan; the amber solid surface is the tessellated CAD geometry. Point counts, triangle counts and physical XYZ extents are shown.
+4. Optionally expand **Overlay both inputs in their original coordinates**. This view has not been aligned yet.
+5. Set tolerance, alignment and coverage options, then click **Align and compare**.
+6. Inspect the aligned scan heatmap against the CAD surface, and download the HTML report or comparison ZIP.
 
-The other tabs convert CAD to point clouds and reconstruct surfaces from clouds. Choose **Upload a pair** for your own files; select a CAD/triangle-surface reference or a sampled CAD point-cloud reference. Set units explicitly. STEP/IGES embedded units are converted to millimetres by OpenCascade; mesh formats and point clouds need the correct unit selector.
+The interface starts empty. The generated-part and Stanford Bunny preset selectors have been removed. It never selects local example files automatically. Each upload can be previewed independently; comparison remains disabled until both files are supplied and parsed. Changing the file pair or input units clears an older result.
 
-For the **Stanford Bunny** example, use the downloaded original scan and reference mesh. Their source coordinates are in **metres**. They are partial real range scans, so incomplete reference coverage is expected. This dataset is a scanned-object reconstruction, not an engineering CAD design.
+The other tabs convert a CAD file to points and reconstruct a surface from a cloud. STEP/IGES use embedded units converted to millimetres; mesh and cloud formats require the correct unit selector. For a sampled CAD cloud, set reference type to **Sampled CAD point cloud**.
 
-## Where the files are
+## More matching files for manual upload
 
-```text
-cad-cloud-inspector/
-  data/                         # all examples/data excluded from Git
-    generated_part/
-      cad_models/
-        reference.step
-        reference.iges
-        reference.stl
-      point_clouds/
-        scan_healthy.ply
-        scan_changed.ply
-        scan_partial.ply
-      known_scan_to_cad.csv
-      manifest.json
-    stanford_bunny/
-      bunny/reconstruction/     # reference PLY meshes
-      bunny/data/               # original PLY scans and bun.conf poses
-  uploads/                      # local UI uploads; excluded from Git
-  outputs/                      # conversions/reports; excluded from Git
-  reports/prototype_validation.json  # measured demonstration results only
+The [OCCT-MechBench dataset](https://github.com/haiyichen001/OCCT-MechBench) provides mechanical STEP models with matching 65,536-point PLY surface samples, including nuts, bolts, washers, bearings and gears. These source clouds are CAD-sampled synthetic data, not physical scanner captures.
+
+Download and prepare six selected pairs:
+
+```powershell
+& '.\.venv\Scripts\python.exe' prepare_upload_pairs.py
 ```
 
-The approximately 4.7 MB Stanford archive is downloaded from the original repository and checked against a pinned SHA256. Dataset source/terms: https://graphics.stanford.edu/data/3Dscanrep/. The downloaded dataset is not redistributed in this Git repository.
+The server does not support individual archive reads, so the script caches the approximately **75 MB STEP archive and 1.63 GB PLY archive** before extracting selected pairs. It verifies release sizes, published SHA256 digests when available, ZIP member checksums, and CAD/cloud extent agreement. It preserves the source license locally. All dataset files remain excluded from Git.
 
-The generated example is an asymmetric plate/bracket/boss CAD part with holes. Its paired scans are simulated: 40,000 surface points, Gaussian coordinate noise of 0.03 mm, a known rigid pose, and a local 3 mm raised patch in the changed case. The partial case deliberately omits part of the geometry. `manifest.json` records ground truth and `known_scan_to_cad.csv` maps scan-mm coordinates into reference-mm coordinates.
+```text
+data/mechanical_upload_pairs/
+  cad_models/<part-family>/*.step
+  point_clouds/<part-family>/*.ply
+  point_clouds/<part-family>/*_simulated_changed.ply
+  point_clouds/<part-family>/*_simulated_partial.ply
+  upload_pairs.csv     # exact pair paths, mm units and suggested settings
+  pairs.json           # provenance, checksums and variant details
+  UPLOAD_GUIDE.md      # human-readable file choices
+  SOURCE_LICENSE.txt
+  archives/           # cached source ZIPs
+```
+
+Open `UPLOAD_GUIDE.md` and manually upload a CAD file with its matching cloud. Use mm input units. The script also creates clearly labelled simulated raised-patch and partial-coverage cloud variants; these are not observed defects from real scans. Suggested tolerances/voxel sizes in `upload_pairs.csv` are prototype starting points, not engineering acceptance rules.
+
+To extract only source pairs, use `--no-variants`. To choose fewer families, for example:
+
+```powershell
+& '.\.venv\Scripts\python.exe' prepare_upload_pairs.py --families HexHeadBolt PlainWasher
+```
+
+Existing locally downloaded validation data is not loaded by the interface. `make_demo.py` and `download_demo.py` remain optional CLI utilities for reproducing the historical validation measurements recorded in `reports/prototype_validation.json`.
+
+## Local storage
+
+- `uploads/`: manually uploaded originals, stored by content hash.
+- `outputs/`: conversions, aligned geometry, CSV measurements, and interactive reports.
+- `data/`: downloaded/generated data, including the separate CAD and cloud folders above.
+
+All three directories are excluded from Git. Viewers may downsample dense clouds or simplify the displayed mesh for responsiveness; full input geometry is used for comparison.
 
 ## Command-line workflows
 
 ### CAD → point cloud
 
 ```powershell
-& '.\.venv\Scripts\python.exe' cli.py cad-to-cloud data/generated_part/cad_models/reference.step outputs/cad_sampled.ply --samples 50000
+& '.\.venv\Scripts\python.exe' cli.py cad-to-cloud my_reference.step outputs/cad_sampled.ply --samples 50000
 ```
 
 Reference input: STEP/STP, IGES/IGS, STL, OBJ, PLY meshes, OFF, GLTF or GLB. Use single-file GLB for browser uploads of glTF geometry. The default CAD tessellation deflection is 0.05 mm. For mesh input, add `--unit m` if the source coordinates are metres. Cloud output: PLY, PCD, XYZ, TXT, CSV or NPY, always in **millimetres**.
@@ -79,7 +93,7 @@ Reference input: STEP/STP, IGES/IGS, STL, OBJ, PLY meshes, OFF, GLTF or GLB. Use
 Compare the sampled CAD point cloud:
 
 ```powershell
-& '.\.venv\Scripts\python.exe' cli.py compare data/generated_part/point_clouds/scan_changed.ply outputs/cad_sampled.ply --reference-kind cloud --output outputs/cloud_comparison --alignment global --tolerance-mm 1 --coverage-radius-mm 2
+& '.\.venv\Scripts\python.exe' cli.py compare my_scan.ply outputs/cad_sampled.ply --reference-kind cloud --output outputs/cloud_comparison --alignment global --tolerance-mm 1 --coverage-radius-mm 2
 ```
 
 Cloud-to-cloud distances include sampling error. Use sufficiently dense sampling and inspect nearest-neighbour spacing. Tolerances appropriate for exact surface distances may be too tight for sparse point-to-point comparisons.
@@ -87,13 +101,13 @@ Cloud-to-cloud distances include sampling error. Use sufficiently dense sampling
 ### Recommended: scan → CAD surface comparison
 
 ```powershell
-& '.\.venv\Scripts\python.exe' cli.py compare data/generated_part/point_clouds/scan_changed.ply data/generated_part/cad_models/reference.step --output outputs/changed --alignment global --tolerance-mm 0.5 --voxel-mm 1 --coverage-radius-mm 2
+& '.\.venv\Scripts\python.exe' cli.py compare my_scan.ply my_reference.step --output outputs/changed --alignment global --tolerance-mm 0.5 --voxel-mm 1 --coverage-radius-mm 2
 ```
 
 Global registration evaluates PCA pose candidates and FPFH/RANSAC, then refines with multiscale robust point-to-plane ICP. Scale is **not** fitted: dimension changes must remain visible. Use `--alignment icp` for a nearby initial pose. For a known transform:
 
 ```powershell
-& '.\.venv\Scripts\python.exe' cli.py compare data/generated_part/point_clouds/scan_healthy.ply data/generated_part/cad_models/reference.step --output outputs/known_pose --alignment none --initial-transform data/generated_part/known_scan_to_cad.csv
+& '.\.venv\Scripts\python.exe' cli.py compare my_scan.ply my_reference.step --output outputs/known_pose --alignment none --initial-transform my_scan_to_cad_transform.csv
 ```
 
 `--alignment none` preserves a datum-aligned pose, optionally applying only the supplied rigid transform. Automatic best-fit alignment can hide assembly pose shifts and can be ambiguous on symmetric/repeated geometry.
@@ -101,7 +115,7 @@ Global registration evaluates PCA pose candidates and FPFH/RANSAC, then refines 
 ### Point cloud → 3D surface
 
 ```powershell
-& '.\.venv\Scripts\python.exe' cli.py cloud-to-mesh data/generated_part/point_clouds/scan_healthy.ply outputs/reconstructed.ply --method ball_pivoting --voxel-mm 1
+& '.\.venv\Scripts\python.exe' cli.py cloud-to-mesh my_scan.ply outputs/reconstructed.ply --method ball_pivoting --voxel-mm 1
 ```
 
 Choose PLY, STL or OBJ output. Ball pivoting is the default; Poisson (`--method poisson --depth 8`) is also supported. Both estimate and orient normals. Poisson can invent closed surfaces over gaps; ball pivoting can leave holes. Compare results to the original measurements.
@@ -109,22 +123,16 @@ Choose PLY, STL or OBJ output. Ball pivoting is the default; Poisson (`--method 
 Optional **faceted** STEP (maximum 30,000 triangles):
 
 ```powershell
-& '.\.venv\Scripts\python.exe' cli.py cloud-to-mesh data/generated_part/point_clouds/scan_healthy.ply outputs/coarse_surface.stl --voxel-mm 2 --faceted-step outputs/coarse_faceted.step
+& '.\.venv\Scripts\python.exe' cli.py cloud-to-mesh my_scan.ply outputs/coarse_surface.stl --voxel-mm 2 --faceted-step outputs/coarse_faceted.step
 ```
 
 ### Reconstruct, then compare surfaces
 
 ```powershell
-& '.\.venv\Scripts\python.exe' cli.py compare data/generated_part/point_clouds/scan_healthy.ply data/generated_part/cad_models/reference.step --route reconstructed --reconstruction ball_pivoting --output outputs/reconstructed_comparison --alignment global --voxel-mm 1
+& '.\.venv\Scripts\python.exe' cli.py compare my_scan.ply my_reference.step --route reconstructed --reconstruction ball_pivoting --output outputs/reconstructed_comparison --alignment global --voxel-mm 1
 ```
 
 This adds reconstructed-surface measurements in both directions. The principal assessment and reference coverage still use original scan points, so meshing cannot turn unobserved areas into confirmed measurements.
-
-### Real dataset example
-
-```powershell
-& '.\.venv\Scripts\python.exe' cli.py compare data/stanford_bunny/bunny/data/bun000.ply data/stanford_bunny/bunny/reconstruction/bun_zipper.ply --scan-unit m --reference-unit m --output outputs/bunny --alignment global --tolerance-mm 1 --voxel-mm 2 --coverage-radius-mm 3
-```
 
 ## Understanding the output
 
@@ -158,7 +166,7 @@ Default allowed outside-tolerance fraction is 1%, required reference coverage is
 & '.\.venv\Scripts\python.exe' -m unittest discover -s tests -v
 ```
 
-Tests cover exact point-to-triangle distances, units, rejecting scale transforms, recovering a known pose, healthy/deformed/partial cases, cloud-to-cloud comparison, both reconstruction methods, and STEP/IGES round trips. See [reports/prototype_validation.json](reports/prototype_validation.json) for the measured demonstrations. No actual railway data has been used.
+Tests cover exact point-to-triangle distances, units, rejecting scale transforms, recovering a known pose, healthy/deformed/partial cases, cloud-to-cloud comparison, both reconstruction methods, STEP/IGES round trips, mandatory paired uploads, preview rendering and stale-result clearing. See [reports/prototype_validation.json](reports/prototype_validation.json) for the measured demonstrations. No actual railway data has been used.
 
 ## References
 
